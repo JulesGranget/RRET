@@ -53,32 +53,85 @@ def export_allcycles_fig_for_allcond():
     df_chl_MECA_count = df_resp_allsujet.query(f"isControl == 0 and isChallenge == 1 and challengeLoadMag != 0 and challengeCO2conc == 0").groupby(['sujet', 'occlusionType']).size().reset_index(name='chl_MECA')
     df_chl_CO2_count = df_resp_allsujet.query(f"isControl == 0 and isChallenge == 1 and challengeLoadMag == 0 and challengeCO2conc != 0").groupby(['sujet', 'occlusionType']).size().reset_index(name='chl_CO2')
     
-    df_plot = df_control_count
+    df_count_all_OC = df_control_count
     keys = ['sujet', 'occlusionType']
-    df_plot = df_plot.merge(df_chl_MECA_count, on=keys, how='outer')
-    df_plot = df_plot.merge(df_chl_CO2_count, on=keys, how='outer')
-    df_plot = df_plot.merge(df_chl_BOTH_count, on=keys, how='outer')
+    df_count_all_OC = df_count_all_OC.merge(df_chl_MECA_count, on=keys, how='outer')
+    df_count_all_OC = df_count_all_OC.merge(df_chl_CO2_count, on=keys, how='outer')
+    df_count_all_OC = df_count_all_OC.merge(df_chl_BOTH_count, on=keys, how='outer')
 
-    df_plot = pd.melt(df_plot, id_vars=keys, value_vars=['ctrl', 'chl_BOTH', 'chl_MECA', 'chl_CO2'], value_name='count', var_name='cond')
+    df_count_all_OC = pd.melt(df_count_all_OC, id_vars=keys, value_vars=['ctrl', 'chl_BOTH', 'chl_MECA', 'chl_CO2'], value_name='count', var_name='cond')
 
     # occlusionType	:  0 no occlusion, 1 control occulusion, 2 occlusion
-    df_plot = df_plot.query(f"occlusionType != 1")
+    df_count_all_OC = df_count_all_OC.query(f"occlusionType != 1")
 
-    df_plot_allOCtogether = df_plot.groupby(['sujet', 'cond']).sum('count').reset_index()
+    df_plot_allOCtogether = df_count_all_OC.groupby(['sujet', 'cond']).sum('count').reset_index()
 
     #### plot 
     path_export_plot = os.path.join(path_results, 'respi', 'count_cycles')
 
-    g = sns.catplot(kind='bar', data=df_plot, x='sujet', y="count", hue='occlusionType', col='cond', sharey=False)
+    g = sns.catplot(kind='bar', data=df_count_all_OC, x='sujet', y="count", hue='occlusionType', col='cond', sharey=False)
     for ax in g.axes.flat:
         ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha='right')
         ax.axhline(10, color='red', linestyle='-', linewidth=1)
     g.savefig(os.path.join(path_export_plot, f"count_cycle_allcond_allpatient_allOC.png"))
     # plt.show()
 
+    df_plot = df_count_all_OC.query(f"cond in ['ctrl', 'chl_BOTH']")
+    df_plot['sujet'] = df_plot['sujet'].replace(sujet_anonym_dict)
+    df_plot['cond'] = df_plot['cond'].replace({'ctrl' : 'unloaded', 'chl_BOTH' : 'loaded'})
+    df_plot = df_plot.rename(columns={'occlusionType' : 'occlusion'})
+    df_plot['occlusion'] = df_plot['occlusion'].replace({0 : 'no occlusion', 2 : 'occlusion'})
+
+    g = sns.catplot(kind='bar', data=df_plot, x='sujet', y="count", hue='occlusion', col='cond', sharey=False)
+    g.savefig(os.path.join(path_paper_figure_supp_export, f"count_OC_allpatient.png"))
+    # plt.show()
+
+    print(df_plot.query(f"occlusion == 'occlusion'").groupby("cond").median('count'))
+
+
     plt.close('all')
 
-    
+    #### supp figure
+    df_resp_allsujet.groupby(['sujet', 'trial']).count().reset_index()[['sujet', 'trial']].groupby('sujet').count()
+
+    # df_resp_allsujet[['sujet', 'isChallenge', 'trial', 'breathIdx']].groupby(['sujet', 'isChallenge', 'trial']).count().reset_index().query(f"sujet == 'NS215'")
+    # df_resp_allsujet.groupby(['sujet', 'isChallenge', 'trial']).count().reset_index()[['sujet', 'trial', 'isChallenge']].groupby(['sujet', 'isChallenge']).count()
+
+    df_count_trial = df_resp_allsujet[['sujet', 'isChallenge', 'trial', 'breathIdx']].groupby(['sujet', 'isChallenge', 'trial']).count().reset_index()
+
+    df_plot = df_count_trial.groupby(['sujet', 'trial']).count().reset_index().groupby('sujet').count().reset_index()
+    df_plot['sujet'] = df_plot['sujet'].replace(sujet_anonym_dict)
+    sns.catplot(df_plot, kind='bar', x='sujet', y='trial')
+    plt.savefig(os.path.join(path_paper_figure_supp_export, f"count_block.png"))
+    # plt.show()
+
+    df_count_trial_relabeled = []
+
+    for sujet in sujet_list:
+
+        trial_list = df_count_trial.query(f"sujet == '{sujet}'")['trial'].unique()
+
+        for trial_i in trial_list:
+
+            if df_count_trial.query(f"sujet == '{sujet}' and trial == {trial_i}").shape[0] == 1:
+                df_count_trial_relabeled.append(df_count_trial.query(f"sujet == '{sujet}' and trial == {trial_i}"))
+            else:
+                df_count_trial_relabeled.append(df_count_trial.query(f"sujet == '{sujet}' and trial == {trial_i} and isChallenge == 1"))
+
+    df_count_trial_relabeled = pd.concat(df_count_trial_relabeled)
+    df_count_trial_relabeled = df_count_trial_relabeled.groupby(['sujet', 'isChallenge']).count().reset_index()[['sujet', 'isChallenge', 'trial']]
+
+    df_plot = df_count_trial_relabeled.pivot(index='sujet', columns='isChallenge', values='trial').fillna(0)
+
+    ax = df_plot.plot(kind='bar', stacked=True, figsize=(6,6))
+    ax.set_xlabel('Sujet')
+    ax.set_ylabel('Number of trials')
+    ax.legend(title='isChallenge')
+    plt.xticks(rotation=90)
+    plt.tight_layout()
+    plt.savefig(os.path.join(path_results, 'protocol', f"count_block.png"))
+    # plt.show()
+
 
 
 
@@ -210,22 +263,116 @@ def export_respi_allsujet():
 
     #### stats
     respfeatures = pd.concat([pd.read_excel(os.path.join(path_precompute, 'RESP', 'respfeatures', f'{sujet}_respfeatures_cleaned_label.xlsx')) for sujet in sujet_list])
-    respfeatures = respfeatures[['sujet', 'cond', 'inspi_volume', 'expi_volume']]
+    respfeatures = respfeatures[['sujet', 'cond', 'inspi_volume', 'expi_volume', 'cycle_duration']]
     
     df_stats_resp = []
 
-    for resp_phase in ['inspi', 'expi']:
+    for resp_metric in ['inspi_volume', 'expi_volume', 'cycle_duration']:
 
-        aov = pg.rm_anova(data=respfeatures[['sujet', 'cond', f'{resp_phase}_volume']], dv=f"{resp_phase}_volume", within="cond", subject="sujet", detailed=True)
-        posthoc = pg.pairwise_tests(data=respfeatures, dv=f"{resp_phase}_volume", within="cond", subject="sujet", parametric=False, padjust="holm")
+        aov = pg.rm_anova(data=respfeatures[['sujet', 'cond', resp_metric]], dv=resp_metric, within="cond", subject="sujet", detailed=True)
+        posthoc = pg.pairwise_tests(data=respfeatures, dv=resp_metric, within="cond", subject="sujet", parametric=False, padjust="holm")
         posthoc['pre_hoc'] = ['rmANOVA'] * posthoc.shape[0]
+        posthoc['pre_hoc_stat'] = [aov['F'].iloc[0]] * posthoc.shape[0]
         posthoc['pre_hoc_pval'] = [aov["p_unc"].iloc[0]] * posthoc.shape[0]
-        posthoc['cond'] = [resp_phase] * posthoc.shape[0]
+        posthoc['cond'] = [resp_metric] * posthoc.shape[0]
         df_stats_resp.append(posthoc)
     
     df_stats_resp = pd.concat(df_stats_resp)
 
-    mdl = smf.mixedlm("inspi_volume ~ C(cond, Treatment(reference='rsp_ctrl'))", data=respfeatures, groups=respfeatures["sujet"]).fit()
+    #### plot supplementary
+    cond_order = ["rsp_ctrl", "rsp_chl", "oc_ctrl", "oc_chl"]
+
+    cond_labels = {"rsp_ctrl": "Rb", "rsp_chl":  "Ch", "oc_ctrl":  "O", "oc_chl":   "O+Ch"}
+
+    param_info = {"inspi_volume":   "Inspiratory volume (L)", "expi_volume":    "Expiratory volume (L)", "cycle_duration": "Cycle duration (s)"}
+
+    df_plot = respfeatures.groupby(["sujet", "cond"], as_index=False)[["inspi_volume", "expi_volume", "cycle_duration"]].median()
+
+
+    def p_to_stars(p):
+        if p < 0.001:
+            return "***"
+        elif p < 0.01:
+            return "**"
+        elif p < 0.05:
+            return "*"
+        return "ns"
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+
+    for ax, param in zip(axes, param_info):
+
+        #### long format for current variable
+        _df = df_plot[["sujet", "cond", param]].copy()
+
+        #### boxplot
+        sns.boxplot(data=_df, x="cond", y=param, order=cond_order, ax=ax, showfliers=False, width=0.55, color="white", linewidth=1.5)
+
+        #### individual subjects
+        sns.stripplot(data=_df, x="cond", y=param, order=cond_order, ax=ax, color="black", size=6, jitter=0.08, alpha=0.8)
+
+        #### paired subject lines
+        for sujet in _df["sujet"].unique():
+
+            df_s = _df[_df["sujet"] == sujet].set_index("cond").reindex(cond_order)
+
+            ax.plot(np.arange(len(cond_order)), df_s[param], color="grey", alpha=0.35, linewidth=1, zorder=0)
+
+        ax.set_xlabel("")
+        ax.set_ylabel(param_info[param], fontsize=15)
+
+        ax.set_xticks(range(len(cond_order)))
+        ax.set_xticklabels([cond_labels[c] for c in cond_order], fontsize=12)
+
+        ax.tick_params(axis="y", labelsize=12)
+
+
+        #### significance
+        df_stat = df_stats_resp[
+            (df_stats_resp["cond"] == param) &
+            (df_stats_resp["p_corr"] < 0.05)
+        ].copy()
+
+        if len(df_stat) > 0:
+
+            ymin, ymax = ax.get_ylim()
+            yrange = ymax - ymin
+
+            y = ymax + 0.05 * yrange
+            h = 0.025 * yrange
+
+            for _, row in df_stat.iterrows():
+
+                x1 = cond_order.index(row["A"])
+                x2 = cond_order.index(row["B"])
+
+                ax.plot(
+                    [x1, x1, x2, x2],
+                    [y, y+h, y+h, y],
+                    color="black",
+                    linewidth=1.2
+                )
+
+                ax.text(
+                    (x1+x2)/2,
+                    y+h,
+                    p_to_stars(row["p_corr"]),
+                    ha="center",
+                    va="bottom",
+                    fontsize=14
+                )
+
+                y += 0.10 * yrange
+
+            ax.set_ylim(ymin, y + 0.05 * yrange)
+
+
+    sns.despine()
+
+    plt.tight_layout()
+    # plt.show()
+
+    fig.savefig(os.path.join(path_results, 'figure_paper', 'supplementary', 'resp_features.png'))
 
     #### plot
     time_vec = np.arange(stretch_point_TF)
@@ -324,7 +471,8 @@ def export_CO2_res():
     df_respfeatures = df_respfeatures.query(f"cond in ['rsp_ctrl', 'rsp_chl']")
 
     #### stats
-    stat, pval = scipy.stats.mannwhitneyu(x=df_respfeatures.query(f"cond == 'rsp_chl'")['etCO2'].values, y=df_respfeatures.query(f"cond == 'rsp_ctrl'")['etCO2'].values, alternative='two-sided')
+    stat, pval = scipy.stats.wilcoxon(x=df_respfeatures.query(f"cond == 'rsp_chl'").groupby('sujet').median('etCO2')['etCO2'].values, 
+                                      y=df_respfeatures.query(f"cond == 'rsp_ctrl'").groupby('sujet').median('etCO2')['etCO2'].values, alternative='two-sided')
 
     # one mean etCO2 per subject and condition
     df_sub = df_respfeatures.groupby(["sujet", "cond"], as_index=False)["etCO2"].mean()

@@ -12,7 +12,12 @@ from plotly.subplots import make_subplots
 import plotly.graph_objects as go
 
 
-
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+from reportlab.lib.units import inch
 
 
 ################################
@@ -1209,7 +1214,7 @@ def export_reg_PXX_preAMP_COND_OC():
     #### generate df
     #### params
     sujet_thresh = 3
-    band_list_short = ['theta', 'beta', 'gamma']
+    band_list_short = ['theta', 'alpha', 'beta', 'gamma']
     phase_cycle_list = ["inspi", "expi"]
 
     #### load df
@@ -1235,6 +1240,7 @@ def export_reg_PXX_preAMP_COND_OC():
 
     df_LMM_OC_preAMP_COND_Pxx = pd.concat(df_LMM_OC_preAMP_COND_Pxx)
     # df_LMM_OC_preAMP_COND_Pxx.to_excel(os.path.join(path_results, f"df_LMM_OC_preAMP_COND_Pxx_grouped.xlsx"))
+    # df_LMM_OC_preAMP_COND_Pxx.query(f"term == 'pre_total_amplitude' and band == 'gamma' and ROI == ''")
 
     label_name_nsujet = {}
     
@@ -1289,14 +1295,183 @@ def export_reg_PXX_preAMP_COND_OC():
                 plt.suptitle(f"{ROI} {band} {phase_sel} cond:preAMP : {np.round(pval, 3)}")
                 plt.show()
 
+    #### for supp fig
+    df_LMM_OC_preAMP_COND_Pxx_short_supp = df_LMM_OC_preAMP_COND_Pxx_short.copy()
+    df_LMM_OC_preAMP_COND_Pxx_short_supp['term'] = df_LMM_OC_preAMP_COND_Pxx_short_supp['term'].replace({'(Intercept)' : 'Intercept', 'oc_ratio' : 'OR', 'condoc_chl' : 'Ch', 'pre_total_amplitude' : 'PreAmp',
+                                                                                                        'oc_ratio:condoc_chl' : 'OR:Ch', 'oc_ratio:pre_total_amplitude' : 'OR:PreAmp',
+                                                                                                        'condoc_chl:pre_total_amplitude' : 'Ch:PreAmp',
+                                                                                                        'oc_ratio:condoc_chl:pre_total_amplitude' : 'OR:Ch:PreAmp'})
+    df_LMM_OC_preAMP_COND_Pxx_short_supp = df_LMM_OC_preAMP_COND_Pxx_short_supp.query(f"term in ['Ch:PreAmp']")
+    df_LMM_OC_preAMP_COND_Pxx_short_supp = df_LMM_OC_preAMP_COND_Pxx_short_supp.rename(columns={'term' : 'factor', 'std.error' : 'STD', 'phase_cycle' : 'respiratory_phase', 'estimate' : 'β PreAmp * Loading'})
+    df_LMM_OC_preAMP_COND_Pxx_short_supp = df_LMM_OC_preAMP_COND_Pxx_short_supp[['ROI', 'band', 'respiratory_phase', 'β PreAmp * Loading', 'STD', 'pvalue']]
+    df_LMM_OC_preAMP_COND_Pxx_short_supp['ROI'] = df_LMM_OC_preAMP_COND_Pxx_short_supp['ROI'].replace({'Amygdala s(8) c(31)' : 'AMY', 'Hippocampus s(7) c(57)' : 'HIP', 'insula-ant s(5) c(21)' : 'aINS', 
+                                                                                                         'insula-pos s(4) c(18)' : 'pINS', 'lateralorbitofrontal s(5) c(21)' : 'lOFC', 'medialorbitofrontal s(5) c(7)' : 'mOFC', 
+                                                                                                         'postcentral s(3) c(17)' : 'sensory', 'precentral s(4) c(12)' : 'motor'})
+    df_LMM_OC_preAMP_COND_Pxx_short_supp['β PreAmp * Loading'] = np.round(df_LMM_OC_preAMP_COND_Pxx_short_supp['β PreAmp * Loading'], 4)
+    df_LMM_OC_preAMP_COND_Pxx_short_supp['STD'] = np.round(df_LMM_OC_preAMP_COND_Pxx_short_supp['STD'], 4)
+    df_LMM_OC_preAMP_COND_Pxx_short_supp['pvalue'] = np.round(df_LMM_OC_preAMP_COND_Pxx_short_supp['pvalue'], 4)
+            
+
+    df_LMM_OC_preAMP_COND_Pxx_short_supp.to_excel(os.path.join(path_results, 'figure_paper', 'supplementary', 'PreAmp_Ch_table.xlsx'))
     
 
+    output_file = os.path.join(path_results, 'figure_paper', 'supplementary', 'PreAmp_Ch_table.pdf')
+    df = df_LMM_OC_preAMP_COND_Pxx_short_supp.copy()
 
+    phase_order = ["inspi", "expi"]
+    band_order = ["theta", "alpha", "beta", "gamma"]
+    ROI_order = ["AMY", "aINS", "lOFC", "HIP", "pINS", "mOFC", "sensory", "motor"]
 
+    def p_to_stars(p):
+        if p < 0.001:
+            return "***"
+        elif p < 0.01:
+            return "**"
+        elif p < 0.05:
+            return "*"
+        return ""
 
+    doc = SimpleDocTemplate(
+        output_file,
+        pagesize=landscape(letter),
+        leftMargin=0.45 * inch,
+        rightMargin=0.45 * inch,
+        topMargin=0.4 * inch,
+        bottomMargin=0.4 * inch
+    )
 
+    styles = getSampleStyleSheet()
 
+    title_style = ParagraphStyle(
+        "title",
+        parent=styles["Heading1"],
+        alignment=TA_CENTER,
+        fontName="Helvetica-Bold",
+        fontSize=17,
+        leading=20,
+        spaceAfter=12
+    )
 
+    cell_style = ParagraphStyle(
+        "cell",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=10,
+        leading=12
+    )
+
+    note_style = ParagraphStyle(
+        "note",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=9,
+        textColor=colors.HexColor("#444444")
+    )
+
+    story = []
+
+    for phase_i, phase in enumerate(phase_order):
+
+        df_phase = df[df["respiratory_phase"] == phase].copy()
+
+        table_data = [
+            [
+                Paragraph("<b>ROI</b>", cell_style),
+                Paragraph("<b>Theta</b>", cell_style),
+                Paragraph("<b>Alpha</b>", cell_style),
+                Paragraph("<b>Beta</b>", cell_style),
+                Paragraph("<b>Gamma</b>", cell_style)
+            ]
+        ]
+
+        for ROI in ROI_order:
+
+            row = [Paragraph(f"<b>{ROI}</b>", cell_style)]
+
+            for band in band_order:
+
+                df_val = df_phase.query("ROI == @ROI and band == @band")
+
+                if df_val.shape[0] == 0:
+                    row.append(Paragraph("-", cell_style))
+                    continue
+
+                estimate = df_val["β PreAmp * Loading"].iloc[0]
+                se = df_val["STD"].iloc[0]
+                pval = df_val["pvalue"].iloc[0]
+
+                stars = p_to_stars(pval)
+
+                value = f"{estimate:.3f} ± {se:.3f}{stars}"
+
+                if pval < 0.05:
+                    value = f"<b>{value}</b>"
+
+                row.append(Paragraph(value, cell_style))
+
+            table_data.append(row)
+
+        phase_name = "Inspiration" if phase == "inspi" else "Expiration"
+
+        story.append(
+            Paragraph(
+                f"PreAmp * Loading interaction - {phase_name}",
+                title_style
+            )
+        )
+
+        table = Table(
+            table_data,
+            colWidths=[
+                1.25 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch
+            ],
+            rowHeights=0.38 * inch
+        )
+
+        table.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAECEF")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#B8BDC5")),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.2, colors.HexColor("#666666")),
+
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+                    colors.white,
+                    colors.HexColor("#F8F9FA")
+                ]),
+
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+            ])
+        )
+
+        story.append(table)
+        story.append(Spacer(1, 0.18 * inch))
+
+        story.append(
+            Paragraph(
+                "Values are β estimate ± SE. Significant effects are shown in bold. "
+                "* p < .05; ** p < .01; *** p < .001.",
+                note_style
+            )
+        )
+
+        if phase_i < len(phase_order) - 1:
+            story.append(PageBreak())
+
+    doc.build(story)
+
+    
 
 
 

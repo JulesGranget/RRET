@@ -22,9 +22,55 @@ def export_fig_psychometric():
     df_psycho = pd.concat([pd.read_excel(f"{sujet}_df_psycho.xlsx") for sujet in sujet_list])[['sujet', 'cond', 'trial', 'trialUnpleasantness', 'trialAnxiety', 'trialAnxietySource']]
     df_psycho = df_psycho.groupby(['cond', 'sujet', 'trial']).median().reset_index()
     df_psycho = df_psycho.query(f"cond in ['rsp_ctrl', 'rsp_chl']")
-    df_psycho_tidy = pd.melt(df_psycho, id_vars=['cond', 'sujet', 'trial'], value_vars=['trialUnpleasantness', 'trialAnxiety', 'trialAnxietySource'], var_name='psychometric', value_name='val')
 
-    df_psycho_2states = df_psycho.copy()
+    sujet_list_psycho = ['NS131_02', 'NS203', 'NS205', 'NS206', 'NS208',
+              'NS211',  'NS213',  'NS215']
+
+    #### generate summary df
+    df_psycho_trial_corr = []
+    
+    for sujet in sujet_list:
+
+        trial_list = df_psycho.query(f"sujet == '{sujet}'")['trial'].unique()
+
+        for trial_i in trial_list:
+
+            if 'rsp_chl' in df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i}")['cond'].values:
+
+                df_psycho_trial_corr.append(df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i} and cond == 'rsp_chl'"))
+
+            else:
+
+                df_psycho_trial_corr.append(df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i} and cond == 'rsp_ctrl'"))
+
+    df_psycho_trial_corr_allsujet = pd.concat(df_psycho_trial_corr)
+
+    df_psycho_2states_allsujet = df_psycho_trial_corr_allsujet.copy()
+    df_psycho_2states_allsujet['resp'] = df_psycho_2states_allsujet['cond'].str.split('_').str[1]
+    df_psycho_2states_allsujet = df_psycho_2states_allsujet.drop(columns='cond')
+    df_psycho_2states_allsujet = pd.melt(df_psycho_2states_allsujet, id_vars=['sujet', 'trial', 'resp'], value_vars=['trialUnpleasantness', 'trialAnxiety', 'trialAnxietySource'], var_name='psychometric', value_name='val')
+
+    df_psycho_trial_corr = []
+
+    for sujet in sujet_list_psycho:
+
+        trial_list = df_psycho.query(f"sujet == '{sujet}'")['trial'].unique()
+
+        for trial_i in trial_list:
+
+            if 'rsp_chl' in df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i}")['cond'].values:
+
+                df_psycho_trial_corr.append(df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i} and cond == 'rsp_chl'"))
+
+            else:
+
+                df_psycho_trial_corr.append(df_psycho.query(f"sujet == '{sujet}' and trial == {trial_i} and cond == 'rsp_ctrl'"))
+
+    df_psycho_trial_corr = pd.concat(df_psycho_trial_corr)
+
+    df_psycho_tidy = pd.melt(df_psycho_trial_corr, id_vars=['cond', 'sujet', 'trial'], value_vars=['trialUnpleasantness', 'trialAnxiety', 'trialAnxietySource'], var_name='psychometric', value_name='val')
+
+    df_psycho_2states = df_psycho_trial_corr.copy()
     df_psycho_2states['resp'] = df_psycho_2states['cond'].str.split('_').str[1]
     df_psycho_2states = df_psycho_2states.drop(columns='cond')
     df_psycho_2states = pd.melt(df_psycho_2states, id_vars=['sujet', 'trial', 'resp'], value_vars=['trialUnpleasantness', 'trialAnxiety', 'trialAnxietySource'], var_name='psychometric', value_name='val')
@@ -47,17 +93,80 @@ def export_fig_psychometric():
     # plt.show()
     g.fig.savefig("psycho_median_trial_allsujet.png")
 
-    df_plot = df_psycho_2states
-    g = sns.catplot(data=df_plot, kind='bar', dodge=True, x='sujet', y='val', hue='resp', col='psychometric', hue_order=['ctrl', 'chl'])
-    g.fig.suptitle("median trial")
+    df_plot = df_psycho_2states.copy()
+    df_plot = df_plot.query(f"psychometric in ['trialUnpleasantness', 'trialAnxiety']")
+    df_plot['sujet'] = df_plot['sujet'].replace(sujet_anonym_dict)
+    df_plot['psychometric'] = df_plot['psychometric'].replace({'trialUnpleasantness': 'Breathing unpleasantness', 'trialAnxiety': 'Breathing anxiety'})
+    df_plot['resp'] = df_plot['resp'].replace({'chl': 'loaded', 'ctrl': 'unloaded'})
+
+    g = sns.catplot(
+        data=df_plot,
+        kind='bar',
+        dodge=True,
+        x='sujet',
+        y='val',
+        hue='resp',
+        col='psychometric',
+        hue_order=['unloaded', 'loaded'],
+        palette={'unloaded': 'black', 'loaded': 'red'}
+    )
+
     g.fig.subplots_adjust(top=0.90)
+
+    g.set_axis_labels("", "VAS 0-10")
+    g.set_titles("{col_name}")
+
+    for ax in g.axes.flat:
+        ax.tick_params(axis='x', labelsize=16)
+        ax.tick_params(axis='y', labelsize=16)
+        ax.yaxis.label.set_size(18)
+        ax.title.set_size(20)
+
+    if g.legend is not None:
+        g.legend.set_title(None)
+        for text in g.legend.texts:
+            text.set_fontsize(14)
+
+    g.legend.set_bbox_to_anchor((1.01, 0.5))
+    g.fig.subplots_adjust(right=0.85)
+
     # plt.show()
     g.fig.savefig("psycho_median_trial.png")
 
-    df_plot = df_psycho_2states.query(f"psychometric == 'trialUnpleasantness'").drop(columns=['psychometric', 'val']).groupby(['sujet', 'resp']).count()
-    g = sns.catplot(data=df_plot, kind='bar', dodge=True, x='sujet', y='trial', hue='resp', hue_order=['ctrl', 'chl'])
-    g.fig.suptitle("trial number")
+    df_plot = df_psycho_2states_allsujet.query(f"psychometric == 'trialUnpleasantness'").drop(columns=['psychometric', 'val']).groupby(['sujet', 'resp']).count().reset_index()
+    df_plot['sujet'] = df_plot['sujet'].replace(sujet_anonym_dict)
+    df_plot['resp'] = df_plot['resp'].replace({'chl': 'loaded', 'ctrl': 'unloaded'})
+
+    g = sns.catplot(
+            data=df_plot,
+            kind='bar',
+            dodge=True,
+            x='sujet',
+            y='trial',
+            hue='resp',
+            hue_order=['unloaded', 'loaded'],
+            palette={'unloaded': 'black', 'loaded': 'red'}
+        )
+
     g.fig.subplots_adjust(top=0.90)
+    
+    g.set_axis_labels("", "Blocks (n)")
+    g.set_titles("{col_name}")
+
+    for ax in g.axes.flat:
+        ax.tick_params(axis='x', labelsize=16)
+        ax.tick_params(axis='y', labelsize=16)
+        ax.yaxis.label.set_size(18)
+        ax.title.set_size(20)
+
+    if g.legend is not None:
+        g.legend.set_title(None)
+        for text in g.legend.texts:
+            text.set_fontsize(14)
+
+    g.legend.set_bbox_to_anchor((1.01, 0.5))
+    g.fig.subplots_adjust(right=0.85)
+
     # plt.show()
     g.fig.savefig("psycho_trial_number.png")
 
@@ -131,18 +240,15 @@ def export_fig_psychometric():
     # fig.savefig(f"psycho_patientlinked.png")
 
     #### patient linked seaborn sauce
-    df_plot = df_psycho_med_patientwise.query(f"psychometric in ['trialAnxiety', 'trialUnpleasantness']")
-    df_plot['resp'] = df_plot['resp'].replace({'chl' : 'Ch', 'ctrl' : 'RB'})
-    df_plot['psychometric'] = df_plot['psychometric'].replace({'trialAnxiety' : 'Anxiety', 'trialUnpleasantness' : 'Unpleasantness'})
+    df_plot = df_psycho_med_patientwise.query("psychometric in ['trialAnxiety', 'trialUnpleasantness']").copy()
+    df_plot['resp'] = df_plot['resp'].replace({'chl': 'Ch', 'ctrl': 'RB'})
+    df_plot['psychometric'] = df_plot['psychometric'].replace({'trialAnxiety': 'Anxiety', 'trialUnpleasantness': 'Unpleasantness'})
 
     cond_order = ["RB", "Ch"]
+    psychometric_order = ["Anxiety", "Unpleasantness"]
 
-    palette = {
-        "RB": "tab:blue",
-        "Ch": "tab:orange"
-    }
+    palette = {"RB": "tab:blue", "Ch": "tab:orange"}
 
-    # Create median bars, automatically faceted by psychometric
     g = sns.catplot(
         data=df_plot,
         kind="bar",
@@ -150,6 +256,7 @@ def export_fig_psychometric():
         y="val",
         hue="resp",
         col="psychometric",
+        col_order=psychometric_order,
         order=cond_order,
         estimator=np.median,
         errorbar=None,
@@ -160,9 +267,7 @@ def export_fig_psychometric():
         aspect=0.5
     )
 
-    # Add one paired line per subject to every panel
     for psychometric, ax in zip(g.col_names, g.axes.flat):
-
         sns.pointplot(
             data=df_plot.query("psychometric == @psychometric"),
             x="resp",
@@ -181,6 +286,24 @@ def export_fig_psychometric():
             ax=ax
         )
 
+        # significance
+        stat_key = {'Anxiety': 'trialAnxiety', 'Unpleasantness': 'trialUnpleasantness'}[psychometric]
+        pval = stat_dict[stat_key]['pval']
+
+        if pval < 0.001:
+            sig = "***"
+        elif pval < 0.01:
+            sig = "**"
+        elif pval < 0.05:
+            sig = "*"
+        else:
+            sig = "ns"
+
+        y = 8.5
+        h = 0.2
+        ax.plot([0, 0, 1, 1], [y, y+h, y+h, y], c="black", lw=1.5)
+        ax.text(0.5, y+h+0.05, sig, ha="center", va="bottom", fontsize=18)
+
     g.set_axis_labels("", "Value")
     g.set_titles("{col_name}")
     g.set(ylim=(0, 10))
@@ -188,8 +311,6 @@ def export_fig_psychometric():
     for ax in g.axes.flat:
         ax.xaxis.label.set_size(20)
         ax.yaxis.label.set_size(20)
-
-    for ax in g.axes.flat:
         ax.tick_params(axis="x", labelsize=20)
         ax.tick_params(axis="y", labelsize=20)
 
@@ -200,7 +321,9 @@ def export_fig_psychometric():
 
     os.chdir(os.path.join(path_results, 'Psycho')) 
     g.savefig(f"Psycho_res_allpatient.png")
+    df_plot.to_excel(f"Psycho_res_allpatient.xlsx")
     g.savefig(os.path.join(path_paper_figure_export, f"fig02e_psycho.svg"))
+
     
         
 

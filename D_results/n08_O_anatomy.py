@@ -9,8 +9,6 @@ from A_config.n03_X_manip_data import *
 import plotly.express as px
 
 
-
-
     
 
     
@@ -81,6 +79,7 @@ def export_anat_plot():
     localist_thresh = df_ROI_scount.query(f"count >= {sujet_thresh}")['loca'].values.tolist()
 
     df_count = df_count.query(f"loca in {ROI_short_list}").query(f"loca in {localist_thresh}")
+    df_count['sujet'] = df_count['sujet'].replace(sujet_anonym_dict)
 
     df_plot = (
         df_count
@@ -93,10 +92,15 @@ def export_anat_plot():
     fig_anat, ax = plt.subplots(figsize=(8, 8))
     df_plot.plot(kind="bar", stacked=True, ax=ax)
 
-    ax.set_xlabel("loca")
-    ax.set_ylabel("Total chan count")
-    ax.set_title("Total chan per loca, colored by sujet contribution")
-    ax.legend(title="sujet", bbox_to_anchor=(1.02, 1), loc="upper left")
+    ax.set_xlabel("")
+    ax.set_ylabel("ROI count", fontsize=18)
+    ax.set_title("Electrode coverage across brain regions", fontsize=20)
+
+    ax.legend(title=None, bbox_to_anchor=(1.02, 1), loc="upper left")
+
+    ax.tick_params(axis="x", labelsize=16)
+    ax.tick_params(axis="y", labelsize=16)
+
     plt.xticks(rotation=45, ha="right")
     plt.tight_layout()
     # plt.show()
@@ -122,7 +126,6 @@ def export_anat_plot():
 
 
 
-
 ################################
 ######## EXECUTE ########
 ################################
@@ -131,6 +134,7 @@ def export_anat_plot():
 if __name__ == '__main__':
 
     export_anat_plot()
+
 
 
 

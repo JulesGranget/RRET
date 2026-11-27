@@ -572,7 +572,7 @@ def load_respfeatures(sujet):
 
     path_source = os.getcwd()
     
-    os.chdir(os.path.join(path_results, 'RESPI', 'respfeatures'))
+    os.chdir(os.path.join(path_precompute, 'RESP', 'respfeatures'))
     respfeatures_listdir = os.listdir()
 
     #### get respi features

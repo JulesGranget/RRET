@@ -20,9 +20,9 @@ srate = 500
 sujet_list = ['NS131_02', 'NS202', 'NS203', 'NS205', 'NS206', 'NS208',
               'NS211',  'NS213',  'NS215']
 
-sujet_anonym_dict = {'NS131_02' : 'A', 'NS202' : 'B', 'NS203' : 'C', 'NS205' : 'D', 
-                     'NS206' : 'E', 'NS208' : 'F', 'NS211' : 'G',  'NS213' : 'H',  
-                     'NS215' : 'I'}
+sujet_anonym_dict = {'NS131_02' : 'P1', 'NS202' : 'P2', 'NS203' : 'P3', 'NS205' : 'P4', 
+                     'NS206' : 'P5', 'NS208' : 'P6', 'NS211' : 'P7',  'NS213' : 'P8',  
+                     'NS215' : 'P9'}
 
 sujet_list_interaction_analysis = ['NS131_02', 'NS206', 'NS211']
 
@@ -77,6 +77,7 @@ path_results = os.path.join(path_general, 'Analyses', 'results')
 path_memmap = os.path.join(path_general, 'memmap') 
 
 path_paper_figure_export = os.path.join(path_results, 'figure_paper')
+path_paper_figure_supp_export = os.path.join(path_results, 'figure_paper', 'supplementary')
 
 os.chdir(init_workdir)
 
@@ -106,6 +107,15 @@ ecg_chunk_time = 5 #seconds
 respi_cycle_search_time = [-2, 6] #sec
 
 
+
+
+################################
+######## LOAD VALS ########
+################################
+
+load_val_allsujet_physio = {'NS131_02' : [15,50], 'NS202' : [15,50], 'NS203' : [None,None], 'NS205' : [15,50], 
+                     'NS206' : [15,65], 'NS208' : [50,50], 'NS211' : [5,15],  'NS213' : [7.5,50],  
+                     'NS215' : [7.5,50]} #[min, max] in cmH2O
 
 
 

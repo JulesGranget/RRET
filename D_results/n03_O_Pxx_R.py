@@ -11,6 +11,12 @@ import plotly.express as px
 from plotly.subplots import make_subplots
 
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+from reportlab.lib.units import inch
 
 
 
@@ -138,8 +144,6 @@ def p_to_stars(p):
 
 def export_res_Pxx_general():
 
-    phase_cycle_list = ['inspi', 'expi']
-
     #### load df
     df_R_Pxx = generate_all_df_Pxx_wholecycle()
     df_R_Pxx.to_excel(os.path.join(path_results, 'figure_paper', 'df', 'fig04.xlsx'))
@@ -170,78 +174,25 @@ def export_res_Pxx_general():
             if _ROI_thresh.find(_ROI_short) != -1:
                 ROI_plot_short_list.append(_ROI_thresh)
 
-    #### plot
-        #### allROI
-    # phase_cycle = 'whole'
-
-    # for band in freq_band_dict:
-        
-    #     _df_plot = df_R_Pxx.query(f"band == '{band}' and term != '(Intercept)' and phase_cycle == '{phase_cycle}'").copy()
-    #     _df_plot["sig"] = _df_plot["pvalue"].apply(p_to_stars)
-
-    #     fig = px.bar(_df_plot, x="ROI", y="estimate", color="term", barmode="group", text="sig", title=f"{band} {phase_cycle} allROI")
-
-    #     fig.update_layout(xaxis_tickangle=-45, yaxis_title="estimate", xaxis_title="ROI", legend_title="term")
-    #     fig.update_traces(textposition="outside", cliponaxis=False)
-
-    #     # fig.show()
-
-    #     outdir = os.path.join(path_results, "LMM", "fig", 'Pxx')
-    #     fig.write_html(os.path.join(outdir, f"{phase_cycle}_{band}_allROI_barplot_LMM.html"),
-    #                 include_plotlyjs="cdn")
-
-    #     #### signiROI 
-    # phase_cycle = 'whole'
     
-    # for band in freq_band_dict:
-        
-    #     ROI_signi_sel = df_R_Pxx.query(f"band == '{band}' and term == 'respoc:statechl' and pvalue < 0.05 and phase_cycle == '{phase_cycle}'")["ROI"].values
-    #     _df_plot = df_R_Pxx.query(f"band == '{band}' and term != '(Intercept)' and ROI in {ROI_signi_sel.tolist()}").copy()
-
-    #     _df_plot["sig"] = _df_plot["pvalue"].apply(p_to_stars)
-
-    #     fig = px.bar(_df_plot, x="ROI", y="estimate", color="term", barmode="group", text="sig", title=f"{band} {phase_cycle} signiROI")
-
-    #     fig.update_layout(xaxis_tickangle=-45, yaxis_title="estimate", xaxis_title="ROI", legend_title="term")
-    #     fig.update_traces(textposition="outside", cliponaxis=False)
-
-    #     # fig.show()
-
-    #     outdir = os.path.join(path_results, "LMM", "fig", 'Pxx')
-    #     fig.write_html(os.path.join(outdir, f"{phase_cycle}_{band}_signiROI_barplot_LMM.html"),
-    #             include_plotlyjs="cdn")
-
-    #     #### threshROI
-    # phase_cycle = 'whole'
-
-    # for band in freq_band_dict:
-        
-    #     _df_plot = df_R_Pxx.query(f"ROI in {localist_thresh} and band == '{band}' and term != '(Intercept)' and phase_cycle == '{phase_cycle}'").copy()
-    #     _df_plot["sig"] = _df_plot["pvalue"].apply(p_to_stars)
-
-    #     fig = px.bar(_df_plot, x="ROI", y="estimate", color="term", barmode="group", text="sig", title=f"{band} {phase_cycle} threshROI")
-
-    #     fig.update_layout(xaxis_tickangle=-45, yaxis_title="estimate", xaxis_title="ROI", legend_title="term")
-    #     fig.update_traces(textposition="outside", cliponaxis=False)
-
-    #     # fig.show()
-
-    #     outdir = os.path.join(path_results, "LMM", "fig", 'Pxx')
-    #     fig.write_html(os.path.join(outdir, f"{phase_cycle}_{band}_threshROI_barplot_LMM.html"),
-    #                 include_plotlyjs="cdn")
 
 
     #### main plot
         #### inspi/expi
     df_main_plot = df_R_Pxx.copy()
-    df_main_plot['term'] = df_main_plot['term'].replace({'respoc' : 'O-effect', 'statechl' : 'Ch-effect', 'respoc:statechl' : 'Ch:O interaction'})
+    df_main_plot['term'] = df_main_plot['term'].replace({'respoc' : 'Occlusion', 'statechl' : 'Loading', 'respoc:statechl' : 'Occlusion * Loading'})
+
+    # color_map = {
+    #     "inspi": "#1f77b4",
+    #     "expi":  "#d62728" 
+    # }
 
     color_map = {
-        "inspi": "#1f77b4",
-        "expi":  "#d62728" 
+        "inspi": "#2ca02c",  # green
+        "expi":  "#9467bd"   # purple
     }
 
-    LMM_param_list = ['O-effect', 'Ch-effect', 'Ch:O interaction']
+    LMM_param_list = ['Occlusion', 'Loading', 'Occlusion * Loading']
     
     ROI_order = ['Amygdala s(8)', 'Hippocampus s(7)', 'insula-ant s(5)', 'insula-pos s(4)', 'lateralorbitofrontal s(5)', 'medialorbitofrontal s(5)', 'postcentral s(3)', 'precentral s(4)']
 
@@ -326,6 +277,7 @@ def export_res_Pxx_general():
                 zeroline=True,
                 zerolinecolor="grey",
                 zerolinewidth=1,
+                tickfont=dict(size=16),
                 row=1,
                 col=c
             )
@@ -334,6 +286,7 @@ def export_res_Pxx_general():
                 tickmode="array",
                 tickvals=list(range(len(ROI_order))),
                 ticktext=ROI_order,
+                tickfont=dict(size=16),
                 tickangle=-45,
                 row=1,
                 col=c
@@ -485,6 +438,189 @@ def export_res_Pxx_general():
     output_df = os.path.join(path_results, "LMM", "fig", "Pxx", "summary")
     filename = os.path.join(output_df, "df_Pxx_LMM.xlsx")
     df_export.to_excel(filename)
+
+
+
+
+
+
+def export_supplementary_table_OC_effect():
+
+    df_R_Pxx = generate_all_df_Pxx_wholecycle()
+
+    #### for supp fig
+    df_R_Pxx_table = df_R_Pxx.copy()
+    df_R_Pxx_table = df_R_Pxx_table.query(f"term == 'respoc'")
+    df_R_Pxx_table = df_R_Pxx_table.query(f"ROI in {ROI_short_list}")
+    df_R_Pxx_table = df_R_Pxx_table.rename(columns={'std_error' : 'STD', 'phase_cycle' : 'respiratory_phase', 'estimate' : 'β Occlusion'})
+    df_R_Pxx_table = df_R_Pxx_table[['ROI', 'band', 'respiratory_phase', 'β Occlusion', 'STD', 'pvalue']]
+    df_R_Pxx_table['ROI'] = df_R_Pxx_table['ROI'].replace({'Amygdala' : 'AMY', 'Hippocampus' : 'HIP', 'insula-ant' : 'aINS', 'insula-pos' : 'pINS', 'lateralorbitofrontal' : 'lOFC', 
+                                                           'medialorbitofrontal' : 'mOFC', 'postcentral' : 'sensory', 'precentral' : 'motor'})
+    df_R_Pxx_table['β Occlusion'] = np.round(df_R_Pxx_table['β Occlusion'], 4)
+    df_R_Pxx_table['STD'] = np.round(df_R_Pxx_table['STD'], 4)
+    df_R_Pxx_table['pvalue'] = np.round(df_R_Pxx_table['pvalue'], 4)
+    
+    output_file = os.path.join(path_results, 'figure_paper', 'supplementary', 'Pxx_occlusion_table.pdf')
+    df = df_R_Pxx_table.copy()
+
+    phase_order = ["inspi", "expi"]
+    band_order = ["theta", "alpha", "beta", "gamma"]
+    ROI_order = ["AMY", "aINS", "lOFC", "HIP", "pINS", "mOFC", "sensory", "motor"]
+
+    def p_to_stars(p):
+        if p < 0.001:
+            return "***"
+        elif p < 0.01:
+            return "**"
+        elif p < 0.05:
+            return "*"
+        return ""
+
+    doc = SimpleDocTemplate(
+        output_file,
+        pagesize=landscape(letter),
+        leftMargin=0.45 * inch,
+        rightMargin=0.45 * inch,
+        topMargin=0.4 * inch,
+        bottomMargin=0.4 * inch
+    )
+
+    styles = getSampleStyleSheet()
+
+    title_style = ParagraphStyle(
+        "title",
+        parent=styles["Heading1"],
+        alignment=TA_CENTER,
+        fontName="Helvetica-Bold",
+        fontSize=17,
+        leading=20,
+        spaceAfter=12
+    )
+
+    cell_style = ParagraphStyle(
+        "cell",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=10,
+        leading=12
+    )
+
+    note_style = ParagraphStyle(
+        "note",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=9,
+        textColor=colors.HexColor("#444444")
+    )
+
+    story = []
+
+    for phase_i, phase in enumerate(phase_order):
+
+        df_phase = df[df["respiratory_phase"] == phase].copy()
+
+        table_data = [
+            [
+                Paragraph("<b>ROI</b>", cell_style),
+                Paragraph("<b>Theta</b>", cell_style),
+                Paragraph("<b>Alpha</b>", cell_style),
+                Paragraph("<b>Beta</b>", cell_style),
+                Paragraph("<b>Gamma</b>", cell_style)
+            ]
+        ]
+
+        for ROI in ROI_order:
+
+            row = [Paragraph(f"<b>{ROI}</b>", cell_style)]
+
+            for band in band_order:
+
+                df_val = df_phase.query("ROI == @ROI and band == @band")
+
+                if df_val.shape[0] == 0:
+                    row.append(Paragraph("-", cell_style))
+                    continue
+
+                estimate = df_val["β Occlusion"].iloc[0]
+                se = df_val["STD"].iloc[0]
+                pval = df_val["pvalue"].iloc[0]
+
+                stars = p_to_stars(pval)
+
+                value = f"{estimate:.3f} ± {se:.3f}{stars}"
+
+                if pval < 0.05:
+                    value = f"<b>{value}</b>"
+
+                row.append(Paragraph(value, cell_style))
+
+            table_data.append(row)
+
+        phase_name = "Inspiration" if phase == "inspi" else "Expiration"
+
+        story.append(
+            Paragraph(
+                f"Occlusion - {phase_name}",
+                title_style
+            )
+        )
+
+        table = Table(
+            table_data,
+            colWidths=[
+                1.25 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch
+            ],
+            rowHeights=0.38 * inch
+        )
+
+        table.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAECEF")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#B8BDC5")),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.2, colors.HexColor("#666666")),
+
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+                    colors.white,
+                    colors.HexColor("#F8F9FA")
+                ]),
+
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+            ])
+        )
+
+        story.append(table)
+        story.append(Spacer(1, 0.18 * inch))
+
+        story.append(
+            Paragraph(
+                "Values are β estimate ± SE. Significant effects are shown in bold. "
+                "* p < .05; ** p < .01; *** p < .001.",
+                note_style
+            )
+        )
+
+        if phase_i < len(phase_order) - 1:
+            story.append(PageBreak())
+
+    doc.build(story)
+    
+
+
+
+
+
 
 
 
@@ -784,12 +920,12 @@ def export_res_Pxx_MECACO2_REG():
     plt.close('all')
 
     #### only one ROI LMM
-    LMM_param_list_corres = {'oc_ratio' : 'OR', 'condMECA' : 'MECA', 'condCO2' : 'CO2', 'condBOTH' : 'MECA+CO2', 
-                            'condMECA:oc_ratio' : 'OR:MECA',  'condCO2:oc_ratio' : 'OR:CO2', 'condBOTH:oc_ratio' : 'OR:MECA+CO2'}
+    LMM_param_list_corres = {'oc_ratio' : 'Oc slope', 'condMECA' : 'MECA', 'condCO2' : 'CO2', 'condBOTH' : 'MECA+CO2', 
+                            'condMECA:oc_ratio' : 'Oc slope * Lo',  'condCO2:oc_ratio' : 'Oc slope * CO2', 'condBOTH:oc_ratio' : 'Oc slope * Lo+CO2'}
     
     ROI_sel = 'Amygdala s(3)'
     ROI_title = 'AMYGDALA'
-    band_list = ['theta', 'beta', 'gamma']
+    band_list = ['theta', 'alpha','beta', 'gamma']
 
     LMM_param_dict = {  'full' : ['oc_ratio', 'condMECA', 'condCO2', 'condBOTH', 
                                 'condMECA:oc_ratio', 'condCO2:oc_ratio', 'condBOTH:oc_ratio'],
@@ -942,6 +1078,171 @@ def export_res_Pxx_MECACO2_REG():
     filename = os.path.join(output_df, f"df_Pxx_{ROI_title}_REG_MECACO2_LMM.xlsx")
     df_export.to_excel(filename)
 
+    #### export table supp
+    df_R_Pxx_table = df_R_Pxx.copy()
+    df_R_Pxx_table = df_R_Pxx_table.query(f"term in ['condMECA', 'condCO2', 'condBOTH'] and ROI == 'Amygdala'")
+    df_R_Pxx_table = df_R_Pxx_table.rename(columns={'term' : 'Condition', 'std.error' : 'SE', 'phase_cycle' : 'respiratory_phase', 'estimate' : 'β'})
+    df_R_Pxx_table = df_R_Pxx_table[['Condition', 'band', 'respiratory_phase', 'β', 'SE', 'pvalue']]
+    df_R_Pxx_table['Condition'] = df_R_Pxx_table['Condition'].replace({'condMECA' : 'resistance', 'condCO2' : 'CO2', 'condBOTH' : 'resistance+CO2'})
+    df_R_Pxx_table['β'] = np.round(df_R_Pxx_table['β'], 4)
+    df_R_Pxx_table['SE'] = np.round(df_R_Pxx_table['SE'], 4)
+    df_R_Pxx_table['pvalue'] = np.round(df_R_Pxx_table['pvalue'], 4)
+    
+    output_file = os.path.join(path_results, 'figure_paper', 'supplementary', 'Pxx_MECACO2_table.pdf')
+    df = df_R_Pxx_table.copy()
+
+    phase_order = ["inspi", "expi"]
+    band_order = ["theta", "alpha", "beta", "gamma"]
+    cond_order = ["resistance", "CO2", "resistance+CO2"]
+
+    def p_to_stars(p):
+        if p < 0.001:
+            return "***"
+        elif p < 0.01:
+            return "**"
+        elif p < 0.05:
+            return "*"
+        return ""
+
+    doc = SimpleDocTemplate(
+        output_file,
+        pagesize=landscape(letter),
+        leftMargin=0.45 * inch,
+        rightMargin=0.45 * inch,
+        topMargin=0.4 * inch,
+        bottomMargin=0.4 * inch
+    )
+
+    styles = getSampleStyleSheet()
+
+    title_style = ParagraphStyle(
+        "title",
+        parent=styles["Heading1"],
+        alignment=TA_CENTER,
+        fontName="Helvetica-Bold",
+        fontSize=17,
+        leading=20,
+        spaceAfter=12
+    )
+
+    cell_style = ParagraphStyle(
+        "cell",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=10,
+        leading=12
+    )
+
+    note_style = ParagraphStyle(
+        "note",
+        parent=styles["Normal"],
+        alignment=TA_CENTER,
+        fontName="Helvetica",
+        fontSize=9,
+        textColor=colors.HexColor("#444444")
+    )
+
+    story = []
+
+    for phase_i, phase in enumerate(phase_order):
+
+        df_phase = df[df["respiratory_phase"] == phase].copy()
+
+        table_data = [
+            [
+                Paragraph("<b>Condition</b>", cell_style),
+                Paragraph("<b>Theta</b>", cell_style),
+                Paragraph("<b>Alpha</b>", cell_style),
+                Paragraph("<b>Beta</b>", cell_style),
+                Paragraph("<b>Gamma</b>", cell_style)
+            ]
+        ]
+
+        for cond_sel in cond_order:
+
+            row = [Paragraph(f"<b>{cond_sel}</b>", cell_style)]
+
+            for band in band_order:
+
+                df_val = df_phase.query("Condition == @cond_sel and band == @band")
+
+                if df_val.shape[0] == 0:
+                    row.append(Paragraph("-", cell_style))
+                    continue
+
+                estimate = df_val["β"].iloc[0]
+                se = df_val["SE"].iloc[0]
+                pval = df_val["pvalue"].iloc[0]
+
+                stars = p_to_stars(pval)
+
+                value = f"{estimate:.3f} ± {se:.3f}{stars}"
+
+                if pval < 0.05:
+                    value = f"<b>{value}</b>"
+
+                row.append(Paragraph(value, cell_style))
+
+            table_data.append(row)
+
+        phase_name = "Inspiration" if phase == "inspi" else "Expiration"
+
+        story.append(
+            Paragraph(
+                f"Occlusion - {phase_name}",
+                title_style
+            )
+        )
+
+        table = Table(
+            table_data,
+            colWidths=[
+                1.25 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch,
+                1.75 * inch
+            ],
+            rowHeights=0.38 * inch
+        )
+
+        table.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAECEF")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#B8BDC5")),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.2, colors.HexColor("#666666")),
+
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+                    colors.white,
+                    colors.HexColor("#F8F9FA")
+                ]),
+
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+            ])
+        )
+
+        story.append(table)
+        story.append(Spacer(1, 0.18 * inch))
+
+        story.append(
+            Paragraph(
+                "Values are β estimate ± SE. Significant effects are shown in bold. "
+                "* p < .05; ** p < .01; *** p < .001.",
+                note_style
+            )
+        )
+
+        if phase_i < len(phase_order) - 1:
+            story.append(PageBreak())
+
+    doc.build(story)
 
 
 

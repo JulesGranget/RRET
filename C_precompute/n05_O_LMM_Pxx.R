@@ -2246,7 +2246,7 @@ root = "/home/jules/Documents/RRET_JULES/Analyses/precompute/TF/session/df_R"
 outputdir_fig = "/home/jules/Documents/RRET_JULES/Analyses/results/LMM/diagnosis"
 outputdir_df_lmm = "/home/jules/Documents/RRET_JULES/Analyses/results/LMM/df"
 
-band_list <- c("theta", "beta", "gamma")
+band_list <- c("theta", "alpha", "beta", "gamma")
 cond_sel_OC <- c("oc_ctrl", "oc_chl")
 phase_cycle_list <- c("inspi", "expi")
 
